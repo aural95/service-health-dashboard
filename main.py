@@ -2,10 +2,16 @@ import json
 import time
 import httpx
 from fastapi import FastAPI
+import logging
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logger = logging.getLogger("health-dashboard")
 
 app = FastAPI()
 
 @app.get("/health")
+
+
+
 def health():
     return {"status": "ok"}
 
@@ -21,9 +27,17 @@ def check_service(service):
         status = "up" if response.status_code < 500 else "down"
         if status == "up" and latency_ms > 1000:
             status = "degradaded"
-    except httpx.RequestError:
+            logger.warning(f"{service['name']} is {status} ({latency_ms} ms)")
+
+        if status == "up":
+            logger.info(f"{service['name']} is {status} ({latency_ms} ms)")
+        elif status == "down":
+            logger.error(f"{service['name']} is {status} ({latency_ms} ms)")
+        
+    except httpx.RequestError as e:
         latency_ms = None
         status = "down"
+        logger.error(f"{service['name']} Error: {e}")
     return {"name": service["name"], "status": status, "latency_ms": latency_ms}
 
 @app.get("/services")
