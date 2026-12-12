@@ -1,0 +1,5 @@
+[
+  {"name": "github", "url": "https://www.githubstatus.com", "degraded_ms":800},
+  {"name": "httpbin-ok", "url": "https://httpbin.org/status/200", "degraded_ms":800},
+  {"name": "httpbin-broken", "url": "https://httpbin.org/status/503", "degraded_ms":800}
+]
