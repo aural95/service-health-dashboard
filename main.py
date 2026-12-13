@@ -3,11 +3,32 @@ import time
 import httpx
 from fastapi import FastAPI
 from datetime import datetime, timezone
-import logging
 
+import logging
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger("health-dashboard")
 logging.getLogger("httpx").setLevel(logging.WARNING)
+
+import asyncio
+from contextlib import asynccontextmanager
+
+CHECK_INTERVAL_SECONDS = 30
+latest_results = []
+
+async def run_checks_forever():
+    global latest_results
+    while True:
+        latest_results = await asyncio.to_thread(
+            lambda: [check_service(s) for s in load_services()]
+        )
+        await asyncio.sleep(CHECK_INTERVAL_SECONDS)
+
+@asynccontextmanager
+async def lifespan(app):
+    task = asyncio.create_task(run_checks_forever())
+    yield
+    task.cancel()
+
 
 def log_check(level, name, status, latency_ms, error=None):
     entry = {
@@ -20,11 +41,9 @@ def log_check(level, name, status, latency_ms, error=None):
     }
     logger.log(getattr(logging, level), json.dumps(entry))
 
-app = FastAPI()
+app = FastAPI(lifespan=lifespan)
 
 @app.get("/health")
-
-
 
 def health():
     return {"status": "ok"}
@@ -55,9 +74,8 @@ def check_service(service):
 
 @app.get("/services")
 def list_services():
-    return [check_service(s) for s in load_services()]
+    return latest_results
 
 @app.get("/services/down")
 def list_down_services():
-    results = [check_service(s) for s in load_services()]
-    return [r for r in results if r["status"] == "down"]
+    return [r for r in latest_results if r["status"] == "down"]
