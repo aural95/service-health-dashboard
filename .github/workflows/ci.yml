@@ -22,3 +22,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t service-health-dashboard:${{ github.sha }} .
+
+  # Operational-readiness check: a typo in the monitoring config should
+  # fail the pipeline, not be discovered during an incident.
+  validate-observability:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Prometheus config and alert rules
+        run: |
+          docker run --rm -v "$PWD/prometheus:/etc/prometheus" \
+            --entrypoint promtool prom/prometheus:v3.9.1 \
+            check config /etc/prometheus/prometheus.yml
+      - name: Validate docker-compose.yml
+        run: docker compose config -q

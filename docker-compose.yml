@@ -1,0 +1,36 @@
+# One command brings up the whole stack:  docker compose up --build
+#   app        -> the FastAPI health checker, exposes /metrics
+#   prometheus -> scrapes /metrics every 15s and stores it as time series
+#   grafana    -> reads from Prometheus, shows the dashboard, sends Slack alerts
+services:
+  app:
+    build: .
+    ports: ["8000:8000"]
+
+  prometheus:
+    image: prom/prometheus:v3.9.1
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+    depends_on: [app]
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      # Taken from your shell or from a .env file next to this one.
+      # The placeholder lets Grafana start even before you set a real webhook.
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-https://hooks.slack.com/services/not/configured}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+volumes:
+  prometheus-data:
+  grafana-data:

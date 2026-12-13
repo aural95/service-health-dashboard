@@ -1,0 +1,14 @@
+# Prometheus pulls ("scrapes") metrics from the app over HTTP on a schedule.
+global:
+  scrape_interval: 15s      # how often to scrape every target
+  evaluation_interval: 15s  # how often to evaluate the alert rules below
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: health-dashboard
+    metrics_path: /metrics
+    static_configs:
+      # "app" is the Compose service name; Docker's internal DNS resolves it.
+      - targets: ["app:8000"]
